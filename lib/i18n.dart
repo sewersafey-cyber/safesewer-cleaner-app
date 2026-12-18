@@ -307,6 +307,11 @@ const Map<String, Map<String, String>> _s = {
     'hi': 'गैस बढ़ रही है',
     'mr': 'गॅस वाढत आहे',
   },
+  'type.gas_sensor_saturated': {
+    'en': 'Gas sensor at maximum: very high gas or sensor fault',
+    'hi': 'गैस सेंसर अधिकतम पर: बहुत ज़्यादा गैस या सेंसर खराब',
+    'mr': 'गॅस सेन्सर कमाल पातळीवर: खूप जास्त गॅस किंवा सेन्सर बिघाड',
+  },
   'type.water_rise': {
     'en': 'Water level rising',
     'hi': 'पानी बढ़ रहा है',
