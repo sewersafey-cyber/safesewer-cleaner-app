@@ -182,6 +182,60 @@ const Map<String, Map<String, String>> _s = {
         'पहली बार? आपका पासवर्ड 1234 है, जब तक सुपरवाइज़र ने दूसरा न दिया हो।',
     'mr': 'पहिल्यांदा? तुमचा पासवर्ड 1234 आहे, सुपरवायझरने दुसरा दिला नसेल तर.',
   },
+  'signUp': {'en': 'Sign up', 'hi': 'साइन अप', 'mr': 'साइन अप'},
+  'newHere': {
+    'en': 'New cleaner? Sign up',
+    'hi': 'नए सफ़ाईकर्मी? साइन अप करें',
+    'mr': 'नवीन सफाई कामगार? साइन अप करा',
+  },
+  'signUpSub': {
+    'en':
+        'Make your account. Next time, sign in with this number and password.',
+    'hi': 'अपना खाता बनाएँ। अगली बार इसी नंबर और पासवर्ड से साइन इन करें।',
+    'mr': 'तुमचे खाते बनवा. पुढच्या वेळी याच नंबर आणि पासवर्डने साइन इन करा.',
+  },
+  'yourName': {'en': 'Your name', 'hi': 'आपका नाम', 'mr': 'तुमचे नाव'},
+  'setPassword': {
+    'en': 'Choose a 4-digit password',
+    'hi': '4 अंकों का पासवर्ड चुनें',
+    'mr': '4 अंकी पासवर्ड निवडा',
+  },
+  'repeatPassword': {
+    'en': 'Type the password again',
+    'hi': 'पासवर्ड फिर से लिखें',
+    'mr': 'पासवर्ड पुन्हा टाका',
+  },
+  'pinMismatch': {
+    'en': 'The two passwords are not the same',
+    'hi': 'दोनों पासवर्ड एक जैसे नहीं हैं',
+    'mr': 'दोन्ही पासवर्ड सारखे नाहीत',
+  },
+  'supervisorNumber': {
+    'en': 'Supervisor\'s number (for SOS)',
+    'hi': 'सुपरवाइज़र का नंबर (SOS के लिए)',
+    'mr': 'सुपरवायझरचा नंबर (SOS साठी)',
+  },
+  'optional': {'en': 'optional', 'hi': 'वैकल्पिक', 'mr': 'ऐच्छिक'},
+  'createAccount': {
+    'en': 'Create account',
+    'hi': 'खाता बनाएँ',
+    'mr': 'खाते बनवा',
+  },
+  'phoneTaken': {
+    'en': 'This number already has an account. Go back and sign in.',
+    'hi': 'इस नंबर का खाता पहले से है। वापस जाकर साइन इन करें।',
+    'mr': 'या नंबरचे खाते आधीच आहे. मागे जाऊन साइन इन करा.',
+  },
+  'tooMany': {
+    'en': 'Too many tries. Wait a few minutes and try again.',
+    'hi': 'बहुत बार कोशिश हुई। कुछ मिनट रुककर फिर करें।',
+    'mr': 'खूप वेळा प्रयत्न झाले. काही मिनिटे थांबून पुन्हा करा.',
+  },
+  'blocked': {
+    'en': 'This account is blocked. Ask your supervisor.',
+    'hi': 'यह खाता बंद है। सुपरवाइज़र से पूछें।',
+    'mr': 'हे खाते बंद आहे. सुपरवायझरला विचारा.',
+  },
   'signIn': {'en': 'Sign in', 'hi': 'साइन इन', 'mr': 'साइन इन'},
   'wrongPin': {
     'en': 'Wrong number or password. Try again.',

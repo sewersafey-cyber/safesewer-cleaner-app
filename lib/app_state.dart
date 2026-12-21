@@ -81,6 +81,8 @@ class AppState extends ChangeNotifier {
       worker = await api.login(phone, pin);
     } on ApiError catch (e) {
       // 400/401/404 = wrong phone or PIN. Anything else is a server problem.
+      if (e.code == 429) return 'tooMany';
+      if (e.code == 403) return 'blocked';
       return e.code < 500 ? 'wrongPin' : 'noNet';
     } catch (_) {
       // Mock login throws a plain Exception for a wrong PIN.
@@ -97,6 +99,48 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     _startPolling();
     return null;
+  }
+
+  /// New cleaner makes their own account. Returns null on success, or an error key.
+  Future<String?> signup({
+    required String name,
+    required String phone,
+    required String pin,
+    String? supervisorPhone,
+  }) async {
+    try {
+      worker = await api.signup({
+        'name': name,
+        'phone': '+91$phone',
+        'pin': pin,
+        'lang': lang,
+        if (supervisorPhone != null) 'supervisor_phone': '+91$supervisorPhone',
+      });
+    } on ApiError catch (e) {
+      return switch (e.code) {
+        409 => 'phoneTaken',
+        429 => 'tooMany',
+        403 => 'blocked',
+        _ => e.code < 500 ? 'wrongPin' : 'noNet',
+      };
+    } catch (_) {
+      return 'noNet';
+    }
+    await _afterSignIn(phone);
+    return null;
+  }
+
+  Future<void> _afterSignIn(String phone) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('worker_id', worker!.id);
+    lastPhone = phone.replaceAll(RegExp(r'\D'), '');
+    await prefs.setString('last_phone', lastPhone!);
+    final api0 = api;
+    if (api0 is RealApi && api0.token != null) {
+      await prefs.setString('token', api0.token!);
+    }
+    notifyListeners();
+    _startPolling();
   }
 
   Future<void> logout() async {

@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final AppState app;
@@ -181,6 +182,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     onTap: _phoneOk
                         ? () => setState(() => _pinStep = true)
                         : null,
+                  ),
+                  const SizedBox(height: 10),
+                  BigButton(
+                    tr('newHere', lang),
+                    icon: Icons.person_add_alt_1_rounded,
+                    outline: true,
+                    fg: K.brand,
+                    height: 52,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            SignupScreen(widget.app, phone: _phone.text),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(

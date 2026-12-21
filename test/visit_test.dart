@@ -130,4 +130,23 @@ void main() {
       app.dispose();
     },
   );
+
+  test('new cleaner signs up, then signs back in after log out', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState();
+    await app.start();
+    expect(
+      await app.signup(name: 'Ramesh Pawar', phone: '9000000001', pin: '4821'),
+      isNull,
+    );
+    expect(app.loggedIn, isTrue);
+    expect(app.worker?.name, 'Ramesh Pawar');
+    expect(
+      await app.signup(name: 'X', phone: '9876543210', pin: '1111'),
+      'phoneTaken',
+    );
+    await app.logout();
+    expect(app.lastPhone, '9000000001');
+    app.dispose();
+  });
 }

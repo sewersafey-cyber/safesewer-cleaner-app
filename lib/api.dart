@@ -11,6 +11,9 @@ abstract class Api {
   /// Cleaner login with mobile number + 4-digit PIN. Returns the worker, or throws.
   Future<Worker> login(String phone, String pin);
   Future<Worker> getWorker(String id);
+
+  /// New cleaner sign-up (name, phone, pin, lang). Signs in, like login.
+  Future<Worker> signup(Map<String, dynamic> body);
   Future<List<Manhole>> getManholes();
 
   /// Open + acknowledged alerts. A manhole stays red/amber until the alert is CLOSED,
@@ -79,6 +82,13 @@ class RealApi implements Api {
   @override
   Future<Worker> login(String phone, String pin) async {
     final r = await _post('/auth/login', {'phone': phone, 'pin': pin});
+    token = r['token'];
+    return Worker.fromJson(r['worker']);
+  }
+
+  @override
+  Future<Worker> signup(Map<String, dynamic> body) async {
+    final r = await _post('/auth/signup', body);
     token = r['token'];
     return Worker.fromJson(r['worker']);
   }
@@ -230,6 +240,22 @@ class MockApi implements Api {
 
   @override
   Future<Worker> getWorker(String id) => _d(Worker.fromJson(_worker));
+
+  final List<Map<String, dynamic>> signups = [];
+
+  @override
+  Future<Worker> signup(Map<String, dynamic> body) async {
+    await _d(null);
+    final taken = [
+      _worker['phone'],
+      ...signups.map((w) => w['phone']),
+    ].contains(body['phone']);
+    if (taken) throw ApiError(409);
+    final w = {'id': 'W-00${2 + signups.length}', ...body};
+    signups.add(w);
+    return Worker.fromJson(w);
+  }
+
   @override
   Future<List<Manhole>> getManholes() => _d(
     _manholes
