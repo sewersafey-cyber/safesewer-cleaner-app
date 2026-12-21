@@ -25,7 +25,7 @@ abstract class Api {
   Future<Map<String, dynamic>> checkin(Map<String, dynamic> body);
 
   /// "I'm out": closes the site visit.
-  Future<void> checkout(String visitId);
+  Future<void> checkout(String visitId, {DateTime? at});
 
   /// The worker's open site visit, or null.
   Future<Map<String, dynamic>?> myVisit();
@@ -114,9 +114,9 @@ class RealApi implements Api {
   Future<Map<String, dynamic>> checkin(Map<String, dynamic> body) async =>
       Map<String, dynamic>.from(await _post('/checkins', body) ?? {});
   @override
-  Future<void> checkout(String visitId) => _post(
+  Future<void> checkout(String visitId, {DateTime? at}) => _post(
     '/checkins/${Uri.encodeComponent(visitId)}/checkout',
-    {'ts': DateTime.now().toUtc().toIso8601String()},
+    {'ts': (at ?? DateTime.now()).toUtc().toIso8601String()},
   );
   @override
   Future<Map<String, dynamic>?> myVisit() async {
@@ -173,8 +173,13 @@ class MockApi implements Api {
 
   static String _in(int h) =>
       DateTime.now().toUtc().add(Duration(hours: h)).toIso8601String();
-  Future<T> _d<T>(T v) =>
-      Future.delayed(const Duration(milliseconds: 40), () => v);
+
+  /// Tests set this to act like a phone with no internet.
+  bool noInternet = false;
+  Future<T> _d<T>(T v) => Future.delayed(const Duration(milliseconds: 40), () {
+    if (noInternet) throw TimeoutException('no internet');
+    return v;
+  });
 
   /// Like POST /sim/scenario on the real backend: normal, gas, water, blockage, offline.
   void runScenario(String name) {
@@ -259,6 +264,7 @@ class MockApi implements Api {
 
   @override
   Future<Map<String, dynamic>> checkin(Map<String, dynamic> body) async {
+    await _d(null); // throws first when "no internet"
     log.add({'kind': 'checkin', ...body});
     final id = body['task_id'];
     if (id != null) _task(id)?['status'] = 'checked_in';
@@ -273,10 +279,10 @@ class MockApi implements Api {
   }
 
   @override
-  Future<void> checkout(String visitId) async {
+  Future<void> checkout(String visitId, {DateTime? at}) async {
+    await _d(null); // throws first when "no internet"
     log.add({'kind': 'checkout', 'visit_id': visitId});
     _visit = null;
-    await _d(null);
   }
 
   @override

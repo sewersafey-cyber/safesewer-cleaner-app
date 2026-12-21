@@ -50,6 +50,13 @@ class AppState extends ChangeNotifier {
             : await api.getWorker(savedId);
       } catch (_) {}
     }
+    try {
+      _pendingOut = (jsonDecode(prefs.getString('pending_out') ?? '[]') as List)
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final q = prefs.getString('queued_checkin');
+      if (q != null) _queuedBody = Map<String, dynamic>.from(jsonDecode(q));
+    } catch (_) {}
     final v = prefs.getString('visit');
     if (v != null) {
       try {
@@ -94,6 +101,7 @@ class AppState extends ChangeNotifier {
     visit = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('visit');
+    await prefs.remove('queued_checkin');
     await prefs.remove('worker_id');
     await prefs.remove('token');
     notifyListeners();
@@ -102,7 +110,11 @@ class AppState extends ChangeNotifier {
   void _startPolling() {
     _timer?.cancel();
     refresh(first: true);
-    _timer = Timer.periodic(pollEvery, (_) => refresh());
+    _timer = Timer.periodic(pollEvery, (_) {
+      // Runs even with no internet, so the overdue alarm always sounds.
+      _checkOverdue();
+      refresh();
+    });
   }
 
   bool get muted => Phone.muted;
@@ -140,6 +152,7 @@ class AppState extends ChangeNotifier {
       tasks = r[2] as List<Task>;
       online = true;
       lastUpdate = DateTime.now();
+      await _flushPendingOut();
       await _syncVisit();
       _checkNewAlerts(first);
       _checkBackToNormal();
@@ -252,9 +265,19 @@ class AppState extends ChangeNotifier {
       manholes.where((m) => m.id == id).firstOrNull;
 
   /// "normal" | "gas" | "water" | "alert" | "offline" for the visit's manhole.
-  String? get visitDown => visit == null
-      ? null
-      : downThere(manholeById(visit!.manholeId), openAlerts);
+  /// Data counts as current only if the last poll worked in the last 30 s.
+  bool get dataFresh =>
+      online &&
+      lastUpdate != null &&
+      DateTime.now().difference(lastUpdate!) < const Duration(seconds: 30);
+
+  /// "normal" | "gas" | "water" | "alert" | "offline" | "nonet" for the visit's manhole.
+  /// With no fresh data it is never "normal": old green must not look current.
+  String? get visitDown {
+    if (visit == null) return null;
+    if (!dataFresh) return 'nonet';
+    return downThere(manholeById(visit!.manholeId), openAlerts);
+  }
 
   Future<void> _saveVisit() async {
     final prefs = await SharedPreferences.getInstance();
@@ -262,6 +285,11 @@ class AppState extends ChangeNotifier {
       await prefs.remove('visit');
     } else {
       await prefs.setString('visit', jsonEncode(visit!.toJson()));
+    }
+    if (_queuedBody == null || visit?.queued != true) {
+      await prefs.remove('queued_checkin');
+    } else {
+      await prefs.setString('queued_checkin', jsonEncode(_queuedBody));
     }
   }
 
@@ -354,17 +382,61 @@ class AppState extends ChangeNotifier {
   }
 
   /// "I'm out". Always clears the visit on the phone; tells the server if it can.
+  /// "I'm out" taps not yet confirmed by the server. Saved on the phone and
+  /// retried on every poll, so the dashboard never keeps a cleaner "on site".
+  /// Each: {visit_id} or, for a check-in that never got sent, {checkin: body}; plus ts.
+  List<Map<String, dynamic>> _pendingOut = [];
+  bool get outPending => _pendingOut.isNotEmpty;
+
+  Future<void> _savePending() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_pendingOut.isEmpty) {
+      await prefs.remove('pending_out');
+    } else {
+      await prefs.setString('pending_out', jsonEncode(_pendingOut));
+    }
+  }
+
+  Future<void> _flushPendingOut() async {
+    for (final p in List.of(_pendingOut)) {
+      try {
+        var id = p['visit_id']?.toString();
+        if (id == null && p['checkin'] != null) {
+          final r = await api.checkin(Map<String, dynamic>.from(p['checkin']));
+          id = r['visit_id']?.toString();
+          p['visit_id'] = id;
+          p.remove('checkin');
+          await _savePending();
+        }
+        if (id != null) await api.checkout(id, at: DateTime.parse(p['ts']));
+        _pendingOut.remove(p);
+        await _savePending();
+      } catch (e) {
+        debugPrint('pending I am out not sent yet: $e');
+        return;
+      }
+    }
+  }
+
+  /// "I'm out". Returns true if the server has it now; false = saved, sent later.
   Future<bool> checkout() async {
     final v = visit;
     if (v == null) return true;
+    final now = DateTime.now();
     var ok = true;
-    if (v.id != null) {
-      try {
-        await api.checkout(v.id!);
-      } catch (e) {
-        debugPrint('checkout failed: $e');
-        ok = false;
-      }
+    try {
+      if (v.id == null) throw StateError('check-in not sent yet');
+      await api.checkout(v.id!, at: now);
+    } catch (e) {
+      debugPrint('checkout failed: $e');
+      ok = false;
+      _pendingOut.add({
+        'visit_id': v.id,
+        if (v.id == null)
+          'checkin': _queuedBody ?? _checkinBody(v, null, null, null),
+        'ts': now.toUtc().toIso8601String(),
+      });
+      await _savePending();
     }
     visit = null;
     _lastDown = null;
@@ -381,14 +453,18 @@ class AppState extends ChangeNotifier {
   /// Never "you can go down": only "ask your supervisor".
   bool _overdueWarned = false;
 
+  void _checkOverdue() {
+    final v = visit;
+    if (v == null || !v.overdue || _overdueWarned) return;
+    _overdueWarned = true;
+    Phone.alarm(manholeName(v.manholeId), tr('overdue', lang));
+    Phone.say(tr('overdue', lang), lang);
+    notifyListeners();
+  }
+
   void _checkBackToNormal() {
     final d = visitDown;
     if (d == null) return;
-    if (visit!.overdue && !_overdueWarned) {
-      _overdueWarned = true;
-      Phone.alarm(manholeName(visit!.manholeId), tr('overdue', lang));
-      Phone.say(tr('overdue', lang), lang);
-    }
     final was = _lastDown;
     _lastDown = d;
     if (was != null && was != 'normal' && d == 'normal') {

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:safesewer_cleaner/api.dart';
 import 'package:safesewer_cleaner/app_state.dart';
 import 'package:safesewer_cleaner/i18n.dart';
 import 'package:safesewer_cleaner/screens/site_screen.dart';
@@ -75,4 +76,58 @@ void main() {
       'Readings back to normal. Ask your supervisor before going down.',
     );
   });
+
+  test(
+    'no internet: never shows old Normal; I am out is kept and sent later',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final app = AppState();
+      final mock = app.api as MockApi;
+      await app.start();
+      await app.login('9876543210', '1234');
+      await app.checkin('MH-PN-001');
+      await app.refresh();
+      expect(app.visitDown, 'normal');
+
+      mock.noInternet = true;
+      await app.refresh();
+      expect(app.online, isFalse);
+      expect(app.visitDown, 'nonet');
+
+      expect(await app.checkout(), isFalse);
+      expect(app.visit, isNull);
+      expect(app.outPending, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('pending_out'), isNotNull);
+
+      mock.noInternet = false;
+      await app.refresh();
+      expect(app.outPending, isFalse);
+      expect(mock.log.where((e) => e['kind'] == 'checkout'), hasLength(1));
+      app.dispose();
+    },
+  );
+
+  test(
+    'offline scan then I am out before it synced: both reach the server',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final app = AppState();
+      final mock = app.api as MockApi;
+      await app.start();
+      await app.login('9876543210', '1234');
+      mock.noInternet = true;
+      expect(await app.checkin('MH-PN-002'), isFalse);
+      expect(app.visit?.queued, isTrue);
+      expect(await app.checkout(), isFalse);
+      mock.noInternet = false;
+      await app.refresh();
+      expect(app.outPending, isFalse);
+      expect(
+        mock.log.map((e) => e['kind']),
+        containsAllInOrder(['checkin', 'checkout']),
+      );
+      app.dispose();
+    },
+  );
 }

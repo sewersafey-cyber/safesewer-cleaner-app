@@ -367,6 +367,23 @@ const Map<String, Map<String, String>> _s = {
     'hi': 'अंदर का हाल नहीं दिख रहा। अंदर हैं तो बाहर आएँ। सुपरवाइज़र को फ़ोन करें।',
     'mr': 'आतली स्थिती दिसत नाही. आत असाल तर बाहेर या. सुपरवायझरला फोन करा.',
   },
+  'dt.nonet': {'en': 'NO INTERNET', 'hi': 'इंटरनेट नहीं', 'mr': 'इंटरनेट नाही'},
+  'dt.nonet.do': {
+    'en': 'Cannot see the readings now. If inside, come out. Call your supervisor.',
+    'hi': 'अभी रीडिंग नहीं दिख रही। अंदर हैं तो बाहर आएँ। सुपरवाइज़र को फ़ोन करें।',
+    'mr': 'आत्ता रीडिंग दिसत नाही. आत असाल तर बाहेर या. सुपरवायझरला फोन करा.',
+  },
+  'sensorReading': {
+    'en': 'Sensor reading',
+    'hi': 'सेंसर रीडिंग',
+    'mr': 'सेन्सर रीडिंग',
+  },
+  'minAgo': {'en': 'min ago', 'hi': 'मिनट पहले', 'mr': 'मिनिटांपूर्वी'},
+  'outSaved': {
+    'en': 'Marked out on the phone. It will be sent when the internet is back.',
+    'hi': 'फ़ोन में बाहर दर्ज। इंटरनेट आने पर भेजा जाएगा।',
+    'mr': 'फोनमध्ये बाहेर नोंद. इंटरनेट आल्यावर पाठवले जाईल.',
+  },
   'backNormal': {
     'en': 'Readings back to normal. Ask your supervisor before going down.',
     'hi': 'रीडिंग फिर सामान्य है। नीचे जाने से पहले सुपरवाइज़र से पूछें।',

@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../phone.dart';
 import '../theme.dart';
+import '../widgets.dart' show hhmm;
 
 class SiteScreen extends StatelessWidget {
   final AppState app;
@@ -73,16 +74,12 @@ class _VisitCardState extends State<VisitCard> {
   Future<void> _out() async {
     setState(() => _busy = true);
     final app = widget.app;
-    await app.checkout();
+    final sent = await app.checkout();
     if (!mounted) return;
-    Phone.say(tr('imOutDone', app.lang), app.lang);
+    final msg = tr(sent ? 'imOutDone' : 'outSaved', app.lang);
+    Phone.say(msg, app.lang);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(
-          tr('imOutDone', app.lang),
-          style: K.t(18, FontWeight.w600, K.white),
-        ),
-      ),
+      SnackBar(content: Text(msg, style: K.t(18, FontWeight.w600, K.white))),
     );
   }
 
@@ -98,9 +95,11 @@ class _VisitCardState extends State<VisitCard> {
       'gas' => (K.red, K.redBg, Icons.cloud_rounded),
       'water' => (K.red, K.redBg, Icons.water_rounded),
       'alert' => (K.amber, K.amberBg, Icons.warning_rounded),
+      'nonet' => (K.red, K.redBg, Icons.wifi_off_rounded),
       _ => (K.grey, K.greyBg, Icons.signal_wifi_off_rounded),
     };
     final left = v.left;
+    final reading = app.manholeById(v.manholeId)?.lastReadingAt?.toLocal();
     final big = widget.big;
     return Container(
       decoration: BoxDecoration(
@@ -136,6 +135,16 @@ class _VisitCardState extends State<VisitCard> {
                   style: K.t(big ? 22 : 18, FontWeight.w700),
                   textAlign: TextAlign.center,
                 ),
+                // How old the reading is, so an old "Normal" never looks current.
+                if (reading != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${tr('sensorReading', lang)}: ${hhmm(reading)} · '
+                    '${DateTime.now().difference(reading).inMinutes} ${tr('minAgo', lang)}',
+                    style: K.t(14, FontWeight.w600, K.sub),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
             ),
           ),
