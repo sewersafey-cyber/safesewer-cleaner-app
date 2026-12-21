@@ -316,14 +316,6 @@ class AppState extends ChangeNotifier {
     'created_offline': v.queued,
   };
 
-  /// A fix from the last 2 minutes (the scan screen starts looking as soon as
-  /// it opens), otherwise try every source now.
-  Future<Fix?> _fixNow({bool quick = false}) async {
-    final l = Phone.last;
-    if (l != null && l.age < const Duration(minutes: 2)) return l;
-    return Phone.bestFix(quick: quick);
-  }
-
   DateTime? _lastSentFix;
 
   /// Live location during a visit: at most one point per 30 s to the server.
@@ -350,7 +342,10 @@ class AppState extends ChangeNotifier {
   /// Records arrival. Returns true if the server got it now, false if it was
   /// saved on the phone (no internet) and will be sent later.
   Future<bool> checkin(String manholeId, {String? taskId}) async {
-    final fix = await _fixNow();
+    // Don't wait for GPS: record the visit now with the fix already held
+    // (the scan screen started looking when it opened); send a fix later.
+    final l = Phone.last;
+    final fix = l != null && l.age < const Duration(minutes: 2) ? l : null;
     final now = DateTime.now();
     final v = Visit(manholeId, now, now.add(visitLength));
     visit = v;
@@ -374,6 +369,13 @@ class AppState extends ChangeNotifier {
     }
     await _saveVisit();
     _startTracking();
+    if (fix == null) {
+      unawaited(
+        Phone.bestFix().then((f) {
+          if (f != null) _onFix(f);
+        }),
+      );
+    }
     notifyListeners();
     unawaited(refresh());
     return sent;
@@ -412,6 +414,7 @@ class AppState extends ChangeNotifier {
       // Supervisor closed it, or a newer visit replaced it.
       if (s == null || s['visit_id']?.toString() != v.id) {
         visit = null;
+        await Phone.stopTracking();
         await _saveVisit();
       }
     } catch (_) {}

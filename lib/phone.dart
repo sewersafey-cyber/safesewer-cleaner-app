@@ -167,7 +167,13 @@ class Phone {
   /// 3. the phone's last known location, if under 15 min old.
   /// Returns null if all fail (common inside a manhole). Approximate-only
   /// permission is fine. Never throws.
-  static Future<Fix?> bestFix({bool quick = false}) async {
+  static Future<Fix?>? _finding;
+
+  /// Several callers at once share one search.
+  static Future<Fix?> bestFix({bool quick = false}) =>
+      _finding ??= _bestFix(quick).whenComplete(() => _finding = null);
+
+  static Future<Fix?> _bestFix(bool quick) async {
     if (kIsWeb) return null;
     if (!await _permission()) return null;
     Future<Fix?> cur(LocationAccuracy acc, int secs, String src) async {
