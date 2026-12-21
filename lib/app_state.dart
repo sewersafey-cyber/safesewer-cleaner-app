@@ -212,7 +212,8 @@ class AppState extends ChangeNotifier {
       _checkBackToNormal();
     } catch (e) {
       debugPrint('refresh failed: $e');
-      if (e is ApiError && e.code == 401 && loggedIn) {
+      // 401 = login expired; 403 on a normal poll = account blocked by admin.
+      if (e is ApiError && (e.code == 401 || e.code == 403) && loggedIn) {
         // Login expired or was revoked: back to the login screen.
         _timer?.cancel();
         await logout();

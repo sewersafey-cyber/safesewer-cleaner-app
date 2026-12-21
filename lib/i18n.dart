@@ -177,11 +177,11 @@ const Map<String, Map<String, String>> _s = {
     'mr': 'तुमचा 4 अंकी पासवर्ड टाका',
   },
   'pinHint': {
-    'en': 'First time? Your password is 1234, unless your supervisor gave you another.',
-    'hi':
-        'पहली बार? आपका पासवर्ड 1234 है, जब तक सुपरवाइज़र ने दूसरा न दिया हो।',
-    'mr': 'पहिल्यांदा? तुमचा पासवर्ड 1234 आहे, सुपरवायझरने दुसरा दिला नसेल तर.',
+    'en': 'Added by your supervisor? First password is 1234, unless they gave you another. New? Go back and tap Sign up.',
+    'hi': 'सुपरवाइज़र ने जोड़ा? पहला पासवर्ड 1234 है, जब तक उन्होंने दूसरा न दिया हो। नए हैं? वापस जाकर साइन अप दबाएँ।',
+    'mr': 'सुपरवायझरने जोडले? पहिला पासवर्ड 1234 आहे, त्यांनी दुसरा दिला नसेल तर. नवीन आहात? मागे जाऊन साइन अप दाबा.',
   },
+
   'signUp': {'en': 'Sign up', 'hi': 'साइन अप', 'mr': 'साइन अप'},
   'newHere': {
     'en': 'New cleaner? Sign up',
