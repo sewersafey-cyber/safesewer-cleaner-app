@@ -15,10 +15,9 @@ const langs = [
 
 /// Fixed safety ending required by the data contract. Shown and spoken on every alert.
 const _neverSafe = {
-  'en':
-      'Do not enter. Follow your supervisor and use a certified gas detector.',
-  'hi': 'अंदर न जाएँ। अपने सुपरवाइज़र के निर्देश मानें और प्रमाणित गैस डिटेक्टर का उपयोग करें।',
-  'mr': 'आत जाऊ नका. तुमच्या सुपरवायझरच्या सूचना पाळा आणि प्रमाणित गॅस डिटेक्टर वापरा.',
+  'en': 'Do not go down. Follow your supervisor.',
+  'hi': 'नीचे न जाएँ। अपने सुपरवाइज़र के निर्देश मानें।',
+  'mr': 'खाली जाऊ नका. तुमच्या सुपरवायझरच्या सूचना पाळा.',
 };
 
 const Map<String, Map<String, String>> _s = {
@@ -70,9 +69,9 @@ const Map<String, Map<String, String>> _s = {
     'mr': 'सुपरवायझरला SMS पाठवा',
   },
   'moveAway': {
-    'en': 'Move away from the opening now.',
-    'hi': 'तुरंत खुले मैनहोल से दूर हटें।',
-    'mr': 'लगेच मॅनहोलच्या तोंडापासून दूर व्हा.',
+    'en': 'If inside, come out now. Do not go down.',
+    'hi': 'अंदर हैं तो तुरंत बाहर आएँ। नीचे न जाएँ।',
+    'mr': 'आत असाल तर लगेच बाहेर या. खाली जाऊ नका.',
   },
   'listen': {'en': 'Listen', 'hi': 'सुनें', 'mr': 'ऐका'},
   'understood': {'en': 'I understand', 'hi': 'समझ लिया', 'mr': 'मला समजले'},
@@ -286,9 +285,9 @@ const Map<String, Map<String, String>> _s = {
     'mr': 'सेन्सर इशारा नाही',
   },
   'status.green.sub': {
-    'en': 'This is NOT permission to enter. Supervisor must test the air.',
-    'hi': 'यह अंदर जाने की अनुमति नहीं है। सुपरवाइज़र हवा की जाँच करें।',
-    'mr': 'ही आत जाण्याची परवानगी नाही. सुपरवायझरने हवा तपासावी.',
+    'en': 'This is NOT permission to go down. Ask your supervisor.',
+    'hi': 'यह नीचे जाने की अनुमति नहीं है। अपने सुपरवाइज़र से पूछें।',
+    'mr': 'ही खाली जाण्याची परवानगी नाही. तुमच्या सुपरवायझरला विचारा.',
   },
   'status.amber': {'en': 'WARNING', 'hi': 'चेतावनी', 'mr': 'इशारा'},
   'status.red': {'en': 'DANGER', 'hi': 'खतरा', 'mr': 'धोका'},
@@ -327,6 +326,93 @@ const Map<String, Map<String, String>> _s = {
     'hi': 'गैस बढ़ रही है और पानी रुका है',
     'mr': 'गॅस वाढत आहे आणि पाणी साचले आहे',
   },
+  // Site visit ("down there" card). Never says safe or "you can go down".
+  'downThere': {'en': 'Down there now', 'hi': 'अभी नीचे', 'mr': 'आत्ता खाली'},
+  'dt.normal': {'en': 'Normal', 'hi': 'सामान्य', 'mr': 'सामान्य'},
+  'dt.normal.do': {
+    'en': 'No sensor alert. Ask your supervisor before going down.',
+    'hi': 'सेंसर चेतावनी नहीं। नीचे जाने से पहले सुपरवाइज़र से पूछें।',
+    'mr': 'सेन्सर इशारा नाही. खाली जाण्याआधी सुपरवायझरला विचारा.',
+  },
+  'dt.gas': {'en': 'GAS HIGH', 'hi': 'गैस ज़्यादा', 'mr': 'गॅस जास्त'},
+  'dt.gas.do': {
+    'en': 'If inside, COME OUT NOW. Do not go down. Keep the lid open.',
+    'hi': 'अंदर हैं तो तुरंत बाहर आएँ। नीचे न जाएँ। ढक्कन खुला रखें।',
+    'mr': 'आत असाल तर लगेच बाहेर या. खाली जाऊ नका. झाकण उघडे ठेवा.',
+  },
+  'dt.water': {'en': 'WATER HIGH', 'hi': 'पानी ज़्यादा', 'mr': 'पाणी जास्त'},
+  'dt.water.do': {
+    'en':
+        'If inside, COME OUT NOW. Do not go down. Wait for the water to drain.',
+    'hi': 'अंदर हैं तो तुरंत बाहर आएँ। नीचे न जाएँ। पानी उतरने तक रुकें।',
+    'mr': 'आत असाल तर लगेच बाहेर या. खाली जाऊ नका. पाणी ओसरेपर्यंत थांबा.',
+  },
+  'dt.alert': {
+    'en': 'SENSOR ALERT',
+    'hi': 'सेंसर चेतावनी',
+    'mr': 'सेन्सर इशारा',
+  },
+  'dt.alert.do': {
+    'en': 'If inside, COME OUT NOW. Do not go down. Keep the lid open.',
+    'hi': 'अंदर हैं तो तुरंत बाहर आएँ। नीचे न जाएँ। ढक्कन खुला रखें।',
+    'mr': 'आत असाल तर लगेच बाहेर या. खाली जाऊ नका. झाकण उघडे ठेवा.',
+  },
+  'dt.offline': {
+    'en': 'NO SENSOR DATA',
+    'hi': 'सेंसर डेटा नहीं',
+    'mr': 'सेन्सर माहिती नाही',
+  },
+  'dt.offline.do': {
+    'en': 'We cannot see inside. If inside, come out. Call your supervisor.',
+    'hi': 'अंदर का हाल नहीं दिख रहा। अंदर हैं तो बाहर आएँ। सुपरवाइज़र को फ़ोन करें।',
+    'mr': 'आतली स्थिती दिसत नाही. आत असाल तर बाहेर या. सुपरवायझरला फोन करा.',
+  },
+  'backNormal': {
+    'en': 'Readings back to normal. Ask your supervisor before going down.',
+    'hi': 'रीडिंग फिर सामान्य है। नीचे जाने से पहले सुपरवाइज़र से पूछें।',
+    'mr': 'रीडिंग पुन्हा सामान्य आहे. खाली जाण्याआधी सुपरवायझरला विचारा.',
+  },
+  'voiceOff': {'en': 'Voice off', 'hi': 'आवाज़ बंद', 'mr': 'आवाज बंद'},
+  'voiceOn': {'en': 'Voice on', 'hi': 'आवाज़ चालू', 'mr': 'आवाज चालू'},
+  'imOut': {'en': "I'M OUT", 'hi': 'मैं बाहर हूँ', 'mr': 'मी बाहेर आलो'},
+  'imOutDone': {
+    'en': 'Marked out. Good work.',
+    'hi': 'बाहर दर्ज हुआ। अच्छा काम।',
+    'mr': 'बाहेर नोंद झाली. छान काम.',
+  },
+  'timeLeft': {
+    'en': 'Tap I\'M OUT within',
+    'hi': 'इतने समय में "मैं बाहर हूँ" दबाएँ',
+    'mr': 'इतक्या वेळेत "मी बाहेर आलो" दाबा',
+  },
+  'overdue': {
+    'en': 'Time is up. Tap I\'M OUT now, or your supervisor will be called.',
+    'hi':
+        'समय खत्म। अभी "मैं बाहर हूँ" दबाएँ, वरना सुपरवाइज़र को बुलाया जाएगा।',
+    'mr':
+        'वेळ संपली. आत्ता "मी बाहेर आलो" दाबा, नाहीतर सुपरवायझरला कळवले जाईल.',
+  },
+  'savedOffline': {
+    'en': 'No internet. Check-in saved on the phone. It will be sent when the internet is back.',
+    'hi': 'इंटरनेट नहीं। चेक-इन फ़ोन में सेव है। इंटरनेट आने पर भेजा जाएगा।',
+    'mr': 'इंटरनेट नाही. चेक-इन फोनमध्ये जतन. इंटरनेट आल्यावर पाठवले जाईल.',
+  },
+  'notSent': {
+    'en': 'Not sent yet',
+    'hi': 'अभी भेजा नहीं',
+    'mr': 'अजून पाठवले नाही',
+  },
+  'noNet': {
+    'en': 'Cannot reach the server. Check internet and try again.',
+    'hi': 'सर्वर से जुड़ नहीं पा रहे। इंटरनेट जाँचें और फिर कोशिश करें।',
+    'mr': 'सर्व्हरशी जोडता येत नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.',
+  },
+  'type.worker_overdue': {
+    'en': 'Cleaner has not come out in time',
+    'hi': 'सफ़ाईकर्मी समय पर बाहर नहीं आया',
+    'mr': 'सफाई कामगार वेळेत बाहेर आला नाही',
+  },
+
   'type.device_offline': {
     'en': 'Sensor box not sending data',
     'hi': 'सेंसर बॉक्स से डेटा नहीं आ रहा',
@@ -374,9 +460,9 @@ const safetyRules = [
     'mr': 'ॲपमध्ये इशारा नसला तरी आत जाण्याची परवानगी समजू नका.',
   }),
   SafetyRule('science', {
-    'en': 'Supervisor first tests the air with a certified gas detector, including oxygen.',
-    'hi': 'सुपरवाइज़र पहले प्रमाणित गैस डिटेक्टर से हवा की जाँच करें, ऑक्सीजन सहित।',
-    'mr': 'सुपरवायझरने आधी प्रमाणित गॅस डिटेक्टरने हवा तपासावी, ऑक्सिजनसह.',
+    'en': 'Keep the lid open and wait. Go down only when your supervisor says.',
+    'hi': 'ढक्कन खुला रखें और रुकें। सुपरवाइज़र कहें तभी नीचे जाएँ।',
+    'mr': 'झाकण उघडे ठेवा आणि थांबा. सुपरवायझर सांगतील तेव्हाच खाली जा.',
   }),
   SafetyRule('gear', {
     'en': 'Wear safety gear: harness, breathing set, gloves, boots, helmet.',

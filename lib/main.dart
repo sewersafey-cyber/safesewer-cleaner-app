@@ -27,15 +27,19 @@ class SafeSewerApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: K.theme(),
     // The alert overlay sits above every screen, so a new danger alert always shows.
-    builder: (context, child) => PhoneFrame(
-      child: ListenableBuilder(
-        listenable: app,
-        builder: (context, _) => Stack(
-          children: [
-            child!,
-            if (app.popup != null)
-              Positioned.fill(child: AlertOverlay(app, app.popup!)),
-          ],
+    // Big phone font settings broke words one per line; cap the scale.
+    builder: (context, child) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: PhoneFrame(
+        child: ListenableBuilder(
+          listenable: app,
+          builder: (context, _) => Stack(
+            children: [
+              child!,
+              if (app.popup != null)
+                Positioned.fill(child: AlertOverlay(app, app.popup!)),
+            ],
+          ),
         ),
       ),
     ),

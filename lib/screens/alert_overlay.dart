@@ -117,6 +117,16 @@ class AlertOverlay extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     BigButton(
+                      tr(app.muted ? 'voiceOn' : 'voiceOff', lang),
+                      icon: app.muted
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded,
+                      outline: true,
+                      fg: Colors.white,
+                      onTap: app.toggleMute,
+                    ),
+                    const SizedBox(height: 12),
+                    BigButton(
                       tr('listenAgain', lang),
                       icon: Icons.volume_up_rounded,
                       outline: true,

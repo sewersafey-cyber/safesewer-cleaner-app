@@ -153,10 +153,17 @@ class TaskCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    // Below the title, not beside it: beside it squeezed the
+                    // title to one word per line on small phones.
+                    const SizedBox(height: 6),
+                    Pill(
+                      dueLabel(t.dueAt, lang),
+                      fg: K.brand,
+                      bg: K.brandLight,
+                    ),
                   ],
                 ),
               ),
-              Pill(dueLabel(t.dueAt, lang), fg: K.brand, bg: K.brandLight),
             ],
           ),
           if (step < 3 && (s == 'red' || s == 'amber')) ...[
@@ -240,37 +247,43 @@ class _Stepper extends StatelessWidget {
     for (var i = 0; i < 3; i++) {
       final done = i < step, cur = i == step;
       kids.add(
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Dot(
-              36,
-              done ? K.green : (cur ? K.brand : K.line),
-              done
-                  ? const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    )
-                  : Text(
-                      '${i + 1}',
-                      style: K.t(
-                        16,
-                        FontWeight.w700,
-                        cur ? Colors.white : K.sub,
+        Flexible(
+          flex: 2,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Dot(
+                36,
+                done ? K.green : (cur ? K.brand : K.line),
+                done
+                    ? const Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      )
+                    : Text(
+                        '${i + 1}',
+                        style: K.t(
+                          16,
+                          FontWeight.w700,
+                          cur ? Colors.white : K.sub,
+                        ),
                       ),
-                    ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr(labels[i], lang),
-              style: K.t(
-                13,
-                cur ? FontWeight.w700 : FontWeight.w500,
-                cur ? K.brand : K.sub,
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                tr(labels[i], lang),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: K.t(
+                  13,
+                  cur ? FontWeight.w700 : FontWeight.w500,
+                  cur ? K.brand : K.sub,
+                ),
+              ),
+            ],
+          ),
         ),
       );
       if (i < 2) {

@@ -128,9 +128,14 @@ class _ShellState extends State<Shell> {
                 child: Icon(icon, color: c, size: 28),
               ),
               const SizedBox(height: 2),
-              Text(
-                tr(key, widget.app.lang),
-                style: K.t(12.5, on ? FontWeight.w700 : FontWeight.w500, c),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  tr(key, widget.app.lang),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: K.t(12.5, on ? FontWeight.w700 : FontWeight.w500, c),
+                ),
               ),
             ],
           ),

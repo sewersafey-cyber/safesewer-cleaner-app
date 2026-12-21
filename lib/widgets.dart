@@ -154,7 +154,7 @@ class BigButton extends StatelessWidget {
 
 /// Speaks text aloud in the chosen language.
 Future<void> speak(BuildContext context, AppState app, String text) async {
-  final ok = await Phone.say(text, app.lang);
+  final ok = await Phone.say(text, app.lang, force: true);
   if (!ok && context.mounted) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('noVoice', app.lang))));

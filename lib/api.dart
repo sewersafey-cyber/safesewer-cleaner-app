@@ -20,7 +20,15 @@ abstract class Api {
   Future<List<Task>> getTasks(String workerId);
   Future<void> acceptTask(String id);
   Future<void> doneTask(String id);
-  Future<void> checkin(Map<String, dynamic> body);
+
+  /// Starts a site visit. Returns the server reply (visit_id, expected_out_at, ...).
+  Future<Map<String, dynamic>> checkin(Map<String, dynamic> body);
+
+  /// "I'm out": closes the site visit.
+  Future<void> checkout(String visitId);
+
+  /// The worker's open site visit, or null.
+  Future<Map<String, dynamic>?> myVisit();
   Future<void> emergency(Map<String, dynamic> body);
   bool get isMock;
 }
@@ -103,7 +111,20 @@ class RealApi implements Api {
   @override
   Future<void> doneTask(String id) => _post('/tasks/$id/done');
   @override
-  Future<void> checkin(Map<String, dynamic> body) => _post('/checkins', body);
+  Future<Map<String, dynamic>> checkin(Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await _post('/checkins', body) ?? {});
+  @override
+  Future<void> checkout(String visitId) => _post(
+    '/checkins/${Uri.encodeComponent(visitId)}/checkout',
+    {'ts': DateTime.now().toUtc().toIso8601String()},
+  );
+  @override
+  Future<Map<String, dynamic>?> myVisit() async {
+    final r = await _get('/site-visits/mine');
+    final v = r is Map ? r['visit'] : null;
+    return v == null ? null : Map<String, dynamic>.from(v);
+  }
+
   @override
   Future<void> emergency(Map<String, dynamic> body) =>
       _post('/emergency', body);
@@ -234,13 +255,32 @@ class MockApi implements Api {
     await _d(null);
   }
 
+  Map<String, dynamic>? _visit;
+
   @override
-  Future<void> checkin(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> checkin(Map<String, dynamic> body) async {
     log.add({'kind': 'checkin', ...body});
     final id = body['task_id'];
     if (id != null) _task(id)?['status'] = 'checked_in';
+    _visit = {
+      'visit_id': '${++_seq}',
+      'manhole_id': body['manhole_id'],
+      'checkin_at': body['ts'],
+      'expected_out_at': body['expected_out_at'],
+      'status': 'on_site',
+    };
+    return _d(Map<String, dynamic>.from(_visit!));
+  }
+
+  @override
+  Future<void> checkout(String visitId) async {
+    log.add({'kind': 'checkout', 'visit_id': visitId});
+    _visit = null;
     await _d(null);
   }
+
+  @override
+  Future<Map<String, dynamic>?> myVisit() => _d(_visit);
 
   @override
   Future<void> emergency(Map<String, dynamic> body) async {

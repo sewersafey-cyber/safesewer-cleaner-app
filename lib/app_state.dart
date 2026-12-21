@@ -1,5 +1,6 @@
 // App state: polls the backend every 5 s and raises new alerts.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,7 @@ class AppState extends ChangeNotifier {
   Future<void> start() async {
     final prefs = await SharedPreferences.getInstance();
     lang = prefs.getString('lang') ?? 'en';
+    Phone.muted = prefs.getBool('muted') ?? false;
     final savedId = prefs.getString('worker_id');
     final api0 = api;
     if (api0 is RealApi) api0.token = prefs.getString('token');
@@ -48,6 +50,12 @@ class AppState extends ChangeNotifier {
             : await api.getWorker(savedId);
       } catch (_) {}
     }
+    final v = prefs.getString('visit');
+    if (v != null) {
+      try {
+        visit = Visit.fromJson(jsonDecode(v));
+      } catch (_) {}
+    }
     loaded = true;
     notifyListeners();
     if (loggedIn) _startPolling();
@@ -57,8 +65,12 @@ class AppState extends ChangeNotifier {
   Future<String?> login(String phone, String pin) async {
     try {
       worker = await api.login(phone, pin);
+    } on ApiError catch (e) {
+      // 400/401/404 = wrong phone or PIN. Anything else is a server problem.
+      return e.code < 500 ? 'wrongPin' : 'noNet';
     } catch (_) {
-      return 'wrongPin';
+      // Mock login throws a plain Exception for a wrong PIN.
+      return api.isMock ? 'wrongPin' : 'noNet';
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('worker_id', worker!.id);
@@ -79,7 +91,9 @@ class AppState extends ChangeNotifier {
     tasks = [];
     popup = null;
     _seen.clear();
+    visit = null;
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('visit');
     await prefs.remove('worker_id');
     await prefs.remove('token');
     notifyListeners();
@@ -89,6 +103,16 @@ class AppState extends ChangeNotifier {
     _timer?.cancel();
     refresh(first: true);
     _timer = Timer.periodic(pollEvery, (_) => refresh());
+  }
+
+  bool get muted => Phone.muted;
+
+  /// Voice on/off. Saved, so it stays off after a restart.
+  Future<void> toggleMute() async {
+    Phone.muted = !Phone.muted;
+    if (Phone.muted) await Phone.stopSpeaking();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('muted', Phone.muted);
   }
 
   Future<void> setLang(String code) async {
@@ -116,7 +140,9 @@ class AppState extends ChangeNotifier {
       tasks = r[2] as List<Task>;
       online = true;
       lastUpdate = DateTime.now();
+      await _syncVisit();
       _checkNewAlerts(first);
+      _checkBackToNormal();
     } catch (e) {
       debugPrint('refresh failed: $e');
       if (e is ApiError && e.code == 401 && loggedIn) {
@@ -146,12 +172,22 @@ class AppState extends ChangeNotifier {
     final a = fresh.first;
     popup = a;
     Phone.vibrate(a.level);
-    Phone.notify(
+    final here = visit != null && visit!.manholeId == a.manholeId;
+    (a.isDanger || here ? Phone.alarm : Phone.notify)(
       '${tr('level.${a.level}', lang)} · ${manholeName(a.manholeId)}',
       '${tr('type.${a.type}', lang)}. ${neverSafe(lang)}',
     );
-    Phone.say(alertSpeech(a), lang);
+    // Same problem at the same manhole again within 10 min: show it, but don't talk again.
+    final key = '${a.manholeId}/${a.type}';
+    final last = _spokenAt[key];
+    if (last == null || DateTime.now().difference(last) > speakCooldown) {
+      _spokenAt[key] = DateTime.now();
+      Phone.say(alertSpeech(a), lang);
+    }
   }
+
+  static const speakCooldown = Duration(minutes: 10);
+  final Map<String, DateTime> _spokenAt = {};
 
   String manholeName(String id) =>
       manholes.where((m) => m.id == id).firstOrNull?.name ?? id;
@@ -173,6 +209,7 @@ class AppState extends ChangeNotifier {
   final Set<String> ackBlocked = {};
 
   Future<void> acknowledge(Alert a) async {
+    await Phone.stopAlarm();
     await Phone.stopVibration();
     await Phone.stopSpeaking();
     if (popup?.id == a.id) popup = null;
@@ -200,17 +237,165 @@ class AppState extends ChangeNotifier {
     await refresh();
   }
 
-  Future<void> checkin(String manholeId, {String? taskId}) async {
+  // ---------- Site visit: QR check-in -> "down there" card -> I'm out ----------
+
+  /// How long a cleaner may stay before the supervisor is called.
+  static const visitLength = Duration(minutes: 45);
+
+  /// The open site visit on this phone, or null.
+  Visit? visit;
+
+  /// Last "down there" state of the visit's manhole, for the back-to-normal alert.
+  String? _lastDown;
+
+  Manhole? manholeById(String id) =>
+      manholes.where((m) => m.id == id).firstOrNull;
+
+  /// "normal" | "gas" | "water" | "alert" | "offline" for the visit's manhole.
+  String? get visitDown => visit == null
+      ? null
+      : downThere(manholeById(visit!.manholeId), openAlerts);
+
+  Future<void> _saveVisit() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (visit == null) {
+      await prefs.remove('visit');
+    } else {
+      await prefs.setString('visit', jsonEncode(visit!.toJson()));
+    }
+  }
+
+  Map<String, dynamic> _checkinBody(
+    Visit v,
+    double? lat,
+    double? lon,
+    String? taskId,
+  ) => {
+    'worker_id': wid,
+    'manhole_id': v.manholeId,
+    'task_id': taskId,
+    'ts': v.checkinAt.toUtc().toIso8601String(),
+    'expected_out_at': v.expectedOutAt.toUtc().toIso8601String(),
+    'lat': lat,
+    'lon': lon,
+    'source': 'qr',
+    'created_offline': v.queued,
+  };
+
+  Map<String, dynamic>? _queuedBody;
+
+  /// Records arrival. Returns true if the server got it now, false if it was
+  /// saved on the phone (no internet) and will be sent later.
+  Future<bool> checkin(String manholeId, {String? taskId}) async {
     final loc = await Phone.location();
-    await api.checkin({
-      'worker_id': wid,
-      'manhole_id': manholeId,
-      'task_id': taskId,
-      'ts': DateTime.now().toUtc().toIso8601String(),
-      'lat': loc.lat,
-      'lon': loc.lon,
-    });
-    await refresh();
+    final now = DateTime.now();
+    final v = Visit(manholeId, now, now.add(visitLength));
+    visit = v;
+    _lastDown = null;
+    _overdueWarned = false;
+    var sent = true;
+    try {
+      final r = await api.checkin(_checkinBody(v, loc.lat, loc.lon, taskId));
+      _applyServerVisit(r);
+    } catch (e) {
+      debugPrint('checkin failed: $e');
+      if (e is ApiError && e.code < 500 && e.code != 408) {
+        visit = null; // server said no (e.g. unknown manhole): don't keep it
+        await _saveVisit();
+        notifyListeners();
+        rethrow;
+      }
+      v.queued = true;
+      _queuedBody = _checkinBody(v, loc.lat, loc.lon, taskId);
+      sent = false;
+    }
+    await _saveVisit();
+    notifyListeners();
+    unawaited(refresh());
+    return sent;
+  }
+
+  void _applyServerVisit(Map<String, dynamic> r) {
+    final v = visit;
+    if (v == null) return;
+    if (r['visit_id'] != null) v.id = r['visit_id'].toString();
+    v.queued = false;
+    final out = DateTime.tryParse(r['expected_out_at'] ?? '');
+    if (out != null && out.isAfter(v.checkinAt)) {
+      visit = Visit(v.manholeId, v.checkinAt, out.toLocal(), id: v.id);
+    }
+  }
+
+  /// Sends a queued (offline) check-in, and drops a visit the server closed.
+  Future<void> _syncVisit() async {
+    final v = visit;
+    if (v == null) return;
+    if (v.queued) {
+      try {
+        final body = _queuedBody ?? _checkinBody(v, null, null, null);
+        body['created_offline'] = true;
+        _applyServerVisit(await api.checkin(body));
+        _queuedBody = null;
+        await _saveVisit();
+      } catch (e) {
+        debugPrint('queued checkin still not sent: $e');
+      }
+      return;
+    }
+    if (v.id == null) return;
+    try {
+      final s = await api.myVisit();
+      // Supervisor closed it, or a newer visit replaced it.
+      if (s == null || s['visit_id']?.toString() != v.id) {
+        visit = null;
+        await _saveVisit();
+      }
+    } catch (_) {}
+  }
+
+  /// "I'm out". Always clears the visit on the phone; tells the server if it can.
+  Future<bool> checkout() async {
+    final v = visit;
+    if (v == null) return true;
+    var ok = true;
+    if (v.id != null) {
+      try {
+        await api.checkout(v.id!);
+      } catch (e) {
+        debugPrint('checkout failed: $e');
+        ok = false;
+      }
+    }
+    visit = null;
+    _lastDown = null;
+    _queuedBody = null;
+    _overdueWarned = false;
+    await Phone.stopAlarm();
+    await _saveVisit();
+    notifyListeners();
+    unawaited(refresh());
+    return ok;
+  }
+
+  /// When the visit's manhole goes from an alert back to no alert, say so.
+  /// Never "you can go down": only "ask your supervisor".
+  bool _overdueWarned = false;
+
+  void _checkBackToNormal() {
+    final d = visitDown;
+    if (d == null) return;
+    if (visit!.overdue && !_overdueWarned) {
+      _overdueWarned = true;
+      Phone.alarm(manholeName(visit!.manholeId), tr('overdue', lang));
+      Phone.say(tr('overdue', lang), lang);
+    }
+    final was = _lastDown;
+    _lastDown = d;
+    if (was != null && was != 'normal' && d == 'normal') {
+      final msg = tr('backNormal', lang);
+      Phone.notify(manholeName(visit!.manholeId), msg);
+      Phone.say(msg, lang);
+    }
   }
 
   /// Returns true if the server got it. The UI always offers call/SMS too.
@@ -219,7 +404,8 @@ class AppState extends ChangeNotifier {
     try {
       await api.emergency({
         'worker_id': wid,
-        'manhole_id': manholeId,
+        // The manhole the cleaner checked in at, so the admin sees where.
+        'manhole_id': manholeId ?? visit?.manholeId,
         'ts': DateTime.now().toUtc().toIso8601String(),
         'lat': loc.lat,
         'lon': loc.lon,

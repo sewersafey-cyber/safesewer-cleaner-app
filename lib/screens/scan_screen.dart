@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../models.dart';
 import '../phone.dart';
+import 'site_screen.dart';
 
 class ScanScreen extends StatefulWidget {
   final AppState app;
@@ -37,38 +38,25 @@ class _ScanScreenState extends State<ScanScreen> {
             .where((t) => t.manholeId == id && t.status == 'accepted')
             .firstOrNull
             ?.id;
-    await widget.app.checkin(id, taskId: taskId);
+    setState(() => _error = null);
+    bool sent;
+    try {
+      sent = await widget.app.checkin(id, taskId: taskId);
+    } catch (e) {
+      // Server refused it (e.g. unknown manhole). Let the cleaner scan again.
+      _busy = false;
+      if (mounted) setState(() => _error = '${tr('noNet', lang)} ($e)');
+      return;
+    }
     if (!mounted) return;
-    final msg = '${tr('checkedIn', lang)}. ${tr('checkinNote', lang)}';
+    final msg = sent
+        ? '${tr('checkedIn', lang)}. ${tr('checkinNote', lang)}'
+        : tr('savedOffline', lang);
     Phone.say(msg, lang);
-    await showDialog(
-      context: context,
-      builder: (c) => AlertDialog(
-        icon: const Icon(Icons.where_to_vote, size: 60, color: Colors.green),
-        title: Text(
-          '${tr('checkedIn', lang)}\n$id',
-          textAlign: TextAlign.center,
-        ),
-        content: Text(
-          tr('checkinNote', lang),
-          style: const TextStyle(
-            fontSize: 18,
-            color: Colors.red,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(
-              tr('understood', lang),
-              style: const TextStyle(fontSize: 18),
-            ),
-          ),
-        ],
-      ),
+    // Straight to the simple "down there" view.
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => SiteScreen(widget.app)),
     );
-    if (mounted) Navigator.pop(context);
   }
 
   @override

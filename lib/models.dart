@@ -110,3 +110,53 @@ String? parseManholeQR(String? text) {
       .firstMatch((text ?? '').trim());
   return m?.group(1);
 }
+
+/// One site visit: from QR check-in until the cleaner taps "I'm out".
+/// Stored on the phone too, so it survives an app restart or no internet.
+class Visit {
+  final String manholeId;
+  String? id; // server visit_id; null until the server has it
+  final DateTime checkinAt, expectedOutAt;
+  bool queued; // true = scanned offline, not yet sent
+
+  Visit(
+    this.manholeId,
+    this.checkinAt,
+    this.expectedOutAt, {
+    this.id,
+    this.queued = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'manhole_id': manholeId,
+    'visit_id': id,
+    'checkin_at': checkinAt.toUtc().toIso8601String(),
+    'expected_out_at': expectedOutAt.toUtc().toIso8601String(),
+    'queued': queued,
+  };
+
+  factory Visit.fromJson(Map<String, dynamic> j) => Visit(
+    j['manhole_id'],
+    DateTime.parse(j['checkin_at']).toLocal(),
+    DateTime.parse(j['expected_out_at']).toLocal(),
+    id: j['visit_id']?.toString(),
+    queued: j['queued'] == true,
+  );
+
+  Duration get left => expectedOutAt.difference(DateTime.now());
+  bool get overdue => left.isNegative;
+}
+
+/// What the "down there" card shows: normal, gas, water or offline.
+/// Worst first. 'normal' only means no sensor alert right now.
+String downThere(Manhole? m, List<Alert> open) {
+  if (m == null) return 'offline';
+  final mine = open.where((a) => a.manholeId == m.id).toList();
+  bool has(bool Function(Alert) f) => mine.any(f);
+  if (has((a) => a.type.contains('gas') && a.level != 'info')) return 'gas';
+  if (has((a) => a.type.contains('water') && a.level != 'info')) return 'water';
+  final s = manholeStatus(m, open);
+  if (s == 'grey') return 'offline';
+  if (s == 'red' || s == 'amber') return 'alert';
+  return 'normal';
+}

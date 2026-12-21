@@ -8,6 +8,7 @@ import '../widgets.dart';
 import 'manhole_screen.dart';
 import 'safety_screen.dart';
 import 'scan_screen.dart';
+import 'site_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final AppState app;
@@ -110,6 +111,25 @@ class HomeScreen extends StatelessWidget {
               ),
               Container(
                 decoration: BoxDecoration(
+                  color: app.muted ? K.redBg : K.white,
+                  shape: BoxShape.circle,
+                  boxShadow: K.shadow,
+                ),
+                child: IconButton(
+                  iconSize: 26,
+                  tooltip: tr(app.muted ? 'voiceOff' : 'voiceOn', lang),
+                  icon: Icon(
+                    app.muted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                    color: app.muted ? K.red : K.ink,
+                  ),
+                  onPressed: app.toggleMute,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                decoration: BoxDecoration(
                   color: K.white,
                   shape: BoxShape.circle,
                   boxShadow: K.shadow,
@@ -129,6 +149,13 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (app.visit != null) ...[
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => _push(context, SiteScreen(app)),
+              child: VisitCard(app),
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
