@@ -22,6 +22,13 @@ class _ScanScreenState extends State<ScanScreen> {
   bool _busy = false;
   String? _error;
 
+  @override
+  void initState() {
+    super.initState();
+    // Start finding the location now, so it is ready when the QR is read.
+    Phone.bestFix();
+  }
+
   Future<void> _handle(String? raw) async {
     if (_busy) return;
     final lang = widget.app.lang;

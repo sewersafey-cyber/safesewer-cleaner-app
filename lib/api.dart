@@ -27,6 +27,9 @@ abstract class Api {
   /// "I'm out": closes the site visit.
   Future<void> checkout(String visitId, {DateTime? at});
 
+  /// Live location point during a visit.
+  Future<void> sendLocation(String visitId, Map<String, dynamic> fix);
+
   /// The worker's open site visit, or null.
   Future<Map<String, dynamic>?> myVisit();
   Future<void> emergency(Map<String, dynamic> body);
@@ -118,6 +121,12 @@ class RealApi implements Api {
     '/checkins/${Uri.encodeComponent(visitId)}/checkout',
     {'ts': (at ?? DateTime.now()).toUtc().toIso8601String()},
   );
+  @override
+  Future<void> sendLocation(String visitId, Map<String, dynamic> fix) => _post(
+    '/site-visits/${Uri.encodeComponent(visitId)}/location',
+    {...fix, 'ts': fix['fix_at'], 'source': fix['location_source']},
+  );
+
   @override
   Future<Map<String, dynamic>?> myVisit() async {
     final r = await _get('/site-visits/mine');
@@ -287,6 +296,12 @@ class MockApi implements Api {
 
   @override
   Future<Map<String, dynamic>?> myVisit() => _d(_visit);
+
+  @override
+  Future<void> sendLocation(String visitId, Map<String, dynamic> fix) async {
+    await _d(null);
+    log.add({'kind': 'location', 'visit_id': visitId, ...fix});
+  }
 
   @override
   Future<void> emergency(Map<String, dynamic> body) async {

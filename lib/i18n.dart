@@ -167,19 +167,26 @@ const Map<String, Map<String, String>> _s = {
   },
   'continue': {'en': 'Continue', 'hi': 'आगे बढ़ें', 'mr': 'पुढे चला'},
   'forgotPin': {
-    'en': 'Forgot PIN? Ask your supervisor.',
-    'hi': 'PIN भूल गए? सुपरवाइज़र से पूछें।',
-    'mr': 'PIN विसरलात? सुपरवायझरला विचारा.',
+    'en': 'Forgot password? Ask your supervisor.',
+    'hi': 'पासवर्ड भूल गए? सुपरवाइज़र से पूछें।',
+    'mr': 'पासवर्ड विसरलात? सुपरवायझरला विचारा.',
   },
   'enterPin': {
-    'en': 'Enter your 4-digit PIN',
-    'hi': 'अपना 4 अंकों का PIN डालें',
-    'mr': 'तुमचा 4 अंकी PIN टाका',
+    'en': 'Enter your 4-digit password',
+    'hi': 'अपना 4 अंकों का पासवर्ड डालें',
+    'mr': 'तुमचा 4 अंकी पासवर्ड टाका',
   },
+  'pinHint': {
+    'en': 'First time? Your password is 1234, unless your supervisor gave you another.',
+    'hi':
+        'पहली बार? आपका पासवर्ड 1234 है, जब तक सुपरवाइज़र ने दूसरा न दिया हो।',
+    'mr': 'पहिल्यांदा? तुमचा पासवर्ड 1234 आहे, सुपरवायझरने दुसरा दिला नसेल तर.',
+  },
+  'signIn': {'en': 'Sign in', 'hi': 'साइन इन', 'mr': 'साइन इन'},
   'wrongPin': {
-    'en': 'Wrong number or PIN. Try again.',
-    'hi': 'नंबर या PIN गलत है। फिर से कोशिश करें।',
-    'mr': 'नंबर किंवा PIN चुकीचा आहे. पुन्हा प्रयत्न करा.',
+    'en': 'Wrong number or password. Try again.',
+    'hi': 'नंबर या पासवर्ड गलत है। फिर से कोशिश करें।',
+    'mr': 'नंबर किंवा पासवर्ड चुकीचा आहे. पुन्हा प्रयत्न करा.',
   },
   'enterPhone': {
     'en': 'Enter your 10-digit mobile number',
@@ -193,9 +200,9 @@ const Map<String, Map<String, String>> _s = {
     'mr': 'तुमची सुरक्षा सर्वात आधी. हे ॲप कधीच आत जाणे सुरक्षित आहे असे सांगत नाही.',
   },
   'demoLogin': {
-    'en': 'Demo login: 98765 43210, PIN 1234',
-    'hi': 'डेमो लॉगिन: 98765 43210, PIN 1234',
-    'mr': 'डेमो लॉगिन: 98765 43210, PIN 1234',
+    'en': 'Demo login: 98765 43210, password 1234',
+    'hi': 'डेमो लॉगिन: 98765 43210, पासवर्ड 1234',
+    'mr': 'डेमो लॉगिन: 98765 43210, पासवर्ड 1234',
   },
   'live': {'en': 'Live', 'hi': 'लाइव', 'mr': 'लाइव्ह'},
   'nav.home': {'en': 'Home', 'hi': 'होम', 'mr': 'होम'},

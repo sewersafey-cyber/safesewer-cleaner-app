@@ -32,6 +32,9 @@ class AppState extends ChangeNotifier {
 
   /// True once a cleaner has logged in (or a saved session was found).
   bool get loggedIn => worker != null;
+
+  /// Number used at the last sign-in, filled in again after log out.
+  String? lastPhone;
   String get wid => worker?.id ?? workerId;
 
   /// App start: language + saved login. Shows the login screen if no session.
@@ -40,6 +43,7 @@ class AppState extends ChangeNotifier {
     lang = prefs.getString('lang') ?? 'en';
     Phone.muted = prefs.getBool('muted') ?? false;
     final savedId = prefs.getString('worker_id');
+    lastPhone = prefs.getString('last_phone');
     final api0 = api;
     if (api0 is RealApi) api0.token = prefs.getString('token');
     if (savedId != null) {
@@ -65,7 +69,10 @@ class AppState extends ChangeNotifier {
     }
     loaded = true;
     notifyListeners();
-    if (loggedIn) _startPolling();
+    if (loggedIn) {
+      _startPolling();
+      _startTracking();
+    }
   }
 
   /// Returns null on success, or an error key for the UI.
@@ -81,6 +88,8 @@ class AppState extends ChangeNotifier {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('worker_id', worker!.id);
+    lastPhone = phone.replaceAll(RegExp(r'\D'), '');
+    await prefs.setString('last_phone', lastPhone!);
     final api0 = api;
     if (api0 is RealApi && api0.token != null) {
       await prefs.setString('token', api0.token!);
@@ -92,6 +101,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> logout() async {
     _timer?.cancel();
+    await Phone.stopTracking();
     worker = null;
     manholes = [];
     openAlerts = [];
@@ -293,29 +303,54 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Map<String, dynamic> _checkinBody(
-    Visit v,
-    double? lat,
-    double? lon,
-    String? taskId,
-  ) => {
+  Map<String, dynamic> _checkinBody(Visit v, Fix? fix, String? taskId) => {
     'worker_id': wid,
     'manhole_id': v.manholeId,
     'task_id': taskId,
     'ts': v.checkinAt.toUtc().toIso8601String(),
     'expected_out_at': v.expectedOutAt.toUtc().toIso8601String(),
-    'lat': lat,
-    'lon': lon,
+    'lat': fix?.lat,
+    'lon': fix?.lon,
+    ...?fix?.toJson(),
     'source': 'qr',
     'created_offline': v.queued,
   };
+
+  /// A fix from the last 2 minutes (the scan screen starts looking as soon as
+  /// it opens), otherwise try every source now.
+  Future<Fix?> _fixNow({bool quick = false}) async {
+    final l = Phone.last;
+    if (l != null && l.age < const Duration(minutes: 2)) return l;
+    return Phone.bestFix(quick: quick);
+  }
+
+  DateTime? _lastSentFix;
+
+  /// Live location during a visit: at most one point per 30 s to the server.
+  void _onFix(Fix f) {
+    final v = visit;
+    if (v == null || v.id == null) return;
+    final t = _lastSentFix;
+    if (t != null &&
+        DateTime.now().difference(t) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastSentFix = DateTime.now();
+    api.sendLocation(v.id!, f.toJson()).catchError((e) {
+      debugPrint('location not sent: $e');
+    });
+  }
+
+  void _startTracking() {
+    if (visit != null) Phone.startTracking(_onFix);
+  }
 
   Map<String, dynamic>? _queuedBody;
 
   /// Records arrival. Returns true if the server got it now, false if it was
   /// saved on the phone (no internet) and will be sent later.
   Future<bool> checkin(String manholeId, {String? taskId}) async {
-    final loc = await Phone.location();
+    final fix = await _fixNow();
     final now = DateTime.now();
     final v = Visit(manholeId, now, now.add(visitLength));
     visit = v;
@@ -323,7 +358,7 @@ class AppState extends ChangeNotifier {
     _overdueWarned = false;
     var sent = true;
     try {
-      final r = await api.checkin(_checkinBody(v, loc.lat, loc.lon, taskId));
+      final r = await api.checkin(_checkinBody(v, fix, taskId));
       _applyServerVisit(r);
     } catch (e) {
       debugPrint('checkin failed: $e');
@@ -334,10 +369,11 @@ class AppState extends ChangeNotifier {
         rethrow;
       }
       v.queued = true;
-      _queuedBody = _checkinBody(v, loc.lat, loc.lon, taskId);
+      _queuedBody = _checkinBody(v, fix, taskId);
       sent = false;
     }
     await _saveVisit();
+    _startTracking();
     notifyListeners();
     unawaited(refresh());
     return sent;
@@ -360,7 +396,7 @@ class AppState extends ChangeNotifier {
     if (v == null) return;
     if (v.queued) {
       try {
-        final body = _queuedBody ?? _checkinBody(v, null, null, null);
+        final body = _queuedBody ?? _checkinBody(v, Phone.last, null);
         body['created_offline'] = true;
         _applyServerVisit(await api.checkin(body));
         _queuedBody = null;
@@ -433,7 +469,7 @@ class AppState extends ChangeNotifier {
       _pendingOut.add({
         'visit_id': v.id,
         if (v.id == null)
-          'checkin': _queuedBody ?? _checkinBody(v, null, null, null),
+          'checkin': _queuedBody ?? _checkinBody(v, Phone.last, null),
         'ts': now.toUtc().toIso8601String(),
       });
       await _savePending();
@@ -442,6 +478,7 @@ class AppState extends ChangeNotifier {
     _lastDown = null;
     _queuedBody = null;
     _overdueWarned = false;
+    await Phone.stopTracking();
     await Phone.stopAlarm();
     await _saveVisit();
     notifyListeners();
@@ -475,21 +512,35 @@ class AppState extends ChangeNotifier {
   }
 
   /// Returns true if the server got it. The UI always offers call/SMS too.
+  /// Sends at once with the best fix already held (no waiting for GPS).
+  /// The server fills in the visit's or manhole's location if we have none.
+  /// Then it tries for a fresh fix and adds it to the open visit.
   Future<bool> sendEmergency({String? manholeId}) async {
-    final loc = await Phone.location();
+    final l = Phone.last;
+    final fix = l != null && l.age < const Duration(minutes: 10) ? l : null;
+    var ok = true;
     try {
       await api.emergency({
         'worker_id': wid,
         // The manhole the cleaner checked in at, so the admin sees where.
         'manhole_id': manholeId ?? visit?.manholeId,
         'ts': DateTime.now().toUtc().toIso8601String(),
-        'lat': loc.lat,
-        'lon': loc.lon,
+        'lat': fix?.lat,
+        'lon': fix?.lon,
+        ...?fix?.toJson(),
       });
-      return true;
     } catch (_) {
-      return false;
+      ok = false;
     }
+    unawaited(
+      Phone.bestFix(quick: true).then((f) {
+        if (f != null) {
+          _lastSentFix = null;
+          _onFix(f);
+        }
+      }),
+    );
+    return ok;
   }
 
   void runDemoScenario(String name) {

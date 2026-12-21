@@ -1,4 +1,5 @@
-// Login: choose language, enter mobile number, then 4-digit PIN on a big keypad.
+// Sign in: choose language, enter mobile number, then 4-digit password on a big keypad.
+// The number is remembered on the phone, so signing back in after log out is quick.
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -21,6 +22,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
 
   String get lang => widget.app.lang;
+
+  @override
+  void initState() {
+    super.initState();
+    final last = widget.app.lastPhone;
+    if (last != null) _phone.text = last;
+  }
+
   bool get _phoneOk => _phone.text.replaceAll(RegExp(r'\D'), '').length == 10;
 
   Future<void> _key(String k) async {
@@ -247,6 +256,14 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 10),
         Text('+91 ${_phone.text}', style: K.t(22, FontWeight.w700)),
         Text(tr('enterPin', lang), style: K.t(17, FontWeight.w500, K.sub)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+          child: Text(
+            tr('pinHint', lang),
+            textAlign: TextAlign.center,
+            style: K.t(14, FontWeight.w500, K.brand),
+          ),
+        ),
         const SizedBox(height: 20),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
